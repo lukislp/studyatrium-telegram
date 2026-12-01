@@ -36,6 +36,17 @@ spec:
         # Fernet-encrypted (store.py) precisely because this volume leaves the cluster.
         backup.velero.io/backup-volumes: data
     spec:
+      # Prefer the ms01-k3s VM (offloads the Pi nodes), but fall back to the Pis if it is down:
+      # preferred (not required) node affinity + a toleration for its PreferNoSchedule taint.
+      affinity:
+        nodeAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              preference:
+                matchExpressions:
+                  - {key: homelab/host, operator: In, values: [ms01]}
+      tolerations:
+        - {key: dedicated, operator: Equal, value: ms01, effect: PreferNoSchedule}
       automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
