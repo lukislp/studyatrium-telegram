@@ -58,7 +58,7 @@ spec:
         seccompProfile: {type: RuntimeDefault}
       containers:
         - name: studylife-telegram
-          image: ghcr.io/lukislp/studylife-telegram:1.5.4 # set by the deploy-bump job (CI) on every release
+          image: ghcr.io/lukislp/studylife-telegram:1.5.5 # set by the deploy-bump job (CI) on every release
           securityContext:
             allowPrivilegeEscalation: false
             capabilities: {drop: ["ALL"]}
