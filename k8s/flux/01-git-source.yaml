@@ -10,6 +10,6 @@ metadata:
   namespace: flux-system
 spec:
   interval: 5m
-  url: https://github.com/lukislp/studylife-telegram.git
+  url: https://github.com/lukislp/studyatrium-telegram.git
   ref:
     branch: main
