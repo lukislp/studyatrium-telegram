@@ -2,9 +2,9 @@
 
 (formerly StudyLife)
 
-[![CI](https://github.com/lukislp/studylife-telegram/actions/workflows/ci.yml/badge.svg)](https://github.com/lukislp/studylife-telegram/actions/workflows/ci.yml) [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/lukislp/studylife-telegram/badge)](https://scorecard.dev/viewer/?uri=github.com/lukislp/studylife-telegram) [![CodeQL](https://github.com/lukislp/studylife-telegram/actions/workflows/github-code-scanning/codeql/badge.svg)](https://github.com/lukislp/studylife-telegram/security/code-scanning)
-[![Release](https://img.shields.io/github/v/release/lukislp/studylife-telegram)](https://github.com/lukislp/studylife-telegram/releases)
-[![License: AGPL-3.0](https://img.shields.io/github/license/lukislp/studylife-telegram)](LICENSE)
+[![CI](https://github.com/lukislp/studyatrium-telegram/actions/workflows/ci.yml/badge.svg)](https://github.com/lukislp/studyatrium-telegram/actions/workflows/ci.yml) [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/lukislp/studyatrium-telegram/badge)](https://scorecard.dev/viewer/?uri=github.com/lukislp/studyatrium-telegram) [![CodeQL](https://github.com/lukislp/studyatrium-telegram/actions/workflows/github-code-scanning/codeql/badge.svg)](https://github.com/lukislp/studyatrium-telegram/security/code-scanning)
+[![Release](https://img.shields.io/github/v/release/lukislp/studyatrium-telegram)](https://github.com/lukislp/studyatrium-telegram/releases)
+[![License: AGPL-3.0](https://img.shields.io/github/license/lukislp/studyatrium-telegram)](LICENSE)
 [![Python](https://img.shields.io/badge/Python-3.12+-3776AB)](https://www.python.org/)
 
 Control your [StudyAtrium](https://github.com/lukislp/studylife) focus timer from Telegram, and get
@@ -106,7 +106,7 @@ raw request body — the same scheme `studylife-webhooks` uses for every other s
 
 ### 1. Register the client on your StudyAtrium instance
 
-Register once through [studylife-developers](https://github.com/lukislp/studylife-developers):
+Register once through [studyatrium-developers](https://github.com/lukislp/studyatrium-developers):
 
 | Field | Value |
 | --- | --- |
