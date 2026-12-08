@@ -333,7 +333,7 @@ jobs:
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
       - name: Sign the multi-arch manifest (Sigstore keyless) and verify
         env:
-          IDENTITY_REGEXP: '^https://github\.com/lukislp/studylife-telegram/\.github/workflows/ci\.yml@refs/heads/main$'
+          IDENTITY_REGEXP: '^https://github\.com/lukislp/(studylife|studyatrium)-telegram/\.github/workflows/ci\.yml@refs/heads/main$'
         run: |
           DIGEST="$(docker buildx imagetools inspect "${{ env.IMAGE }}:${{ env.NEXT_VERSION }}" --format '{{json .Manifest.Digest}}' | tr -d '"')"
           cosign sign --yes "${{ env.IMAGE }}@${DIGEST}"
