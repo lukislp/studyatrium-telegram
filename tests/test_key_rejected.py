@@ -9,6 +9,7 @@ from cryptography.fernet import Fernet
 
 from studylife_telegram import main
 from studylife_telegram.commands import ParsedCommand, RunTracker
+from studylife_telegram.instance_guard import InstanceAccess
 from studylife_telegram.link_service import KEY_REJECTED_NOTICE
 from studylife_telegram.reminders import ReminderLoop
 from studylife_telegram.store import LinkStore
@@ -27,13 +28,18 @@ async def store(tmp_path) -> AsyncIterator[LinkStore]:
     await store.close()
 
 
+def _settings() -> SimpleNamespace:
+    """Only what the command path reads: the instance policy."""
+    return SimpleNamespace(instance_access=InstanceAccess(frozenset({INSTANCE}), allow_any=False))
+
+
 class TestCommandPath:
     def _app(self, store: LinkStore) -> SimpleNamespace:
         state = SimpleNamespace(store=store, runs=RunTracker(), tz=ZoneInfo("UTC"))
         return SimpleNamespace(state=state)
 
     async def test_a_rejected_key_removes_the_link_and_says_so(self, store, monkeypatch):
-        monkeypatch.setattr(main, "get_settings", lambda: SimpleNamespace())
+        monkeypatch.setattr(main, "get_settings", _settings)
 
         async def rejected(*args, **kwargs):
             raise KeyRejectedError("revoked")
@@ -45,7 +51,7 @@ class TestCommandPath:
         assert await store.get(2) is not None
 
     async def test_other_api_errors_keep_the_link(self, store, monkeypatch):
-        monkeypatch.setattr(main, "get_settings", lambda: SimpleNamespace())
+        monkeypatch.setattr(main, "get_settings", _settings)
 
         async def refused(*args, **kwargs):
             return "StudyAtrium refused that (403)."

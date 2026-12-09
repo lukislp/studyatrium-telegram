@@ -97,7 +97,18 @@ the single-use `/login` state is what binds a callback to a chat. Three things p
    refuses to start if that list parses to empty. Set `TELEGRAM_ALLOW_ANY_CHAT=true` only when
    you mean it: then anyone may `/login` and drive their own account (never somebody else's).
 3. **Instance pinning.** `/login` connects to `STUDYLIFE_BASE_URL` and the instances listed in
-   `STUDYLIFE_EXTRA_INSTANCES`, nothing else, unless `STUDYLIFE_ALLOW_ANY_INSTANCE` is set.
+   `STUDYLIFE_EXTRA_INSTANCES`, nothing else, unless `STUDYLIFE_ALLOW_ANY_INSTANCE` is set. Those
+   configured instances are trusted operator config and may point anywhere, including cluster-internal
+   addresses. With `STUDYLIFE_ALLOW_ANY_INSTANCE`, any instance a user names instead must be a plain
+   `https://name` (port 443; no userinfo, path, query or fragment; no IP literal in any notation; no
+   single-label or reserved name such as `localhost`, `*.local`, `*.internal`, `*.svc`,
+   `*.home.arpa`, `*.test`, `*.example`) and every connection to it - the login exchange and every
+   later command or reminder, also for links stored earlier - resolves the name, refuses the host
+   if ANY answer is not a public address (loopback, RFC 1918, shared/CGNAT, link-local incl. the
+   cloud metadata address, unique-local, multicast, reserved, documentation ranges, and IPv6
+   forms that embed such an IPv4 address), and then connects to the checked IP itself, so a name
+   cannot rebind between check and use. Redirects are never followed, proxy environment variables
+   are ignored, and responses are capped at 8 MiB. The chat only sees a generic refusal.
 
 StudyAtrium's own webhooks into this bot are authenticated separately, with HMAC-SHA256 over the
 raw request body — the same scheme `studylife-webhooks` uses for every other subscriber.
@@ -137,7 +148,9 @@ from [@userinfobot](https://t.me/userinfobot).
 service refuses to start with neither, on purpose: an env var that silently goes missing must
 never be the thing that opens the bot to everyone. The same reasoning applies to
 `STUDYLIFE_ALLOW_ANY_INSTANCE` - without it, `/login https://somewhere-else` would make the bot
-issue requests to whatever host a stranger names, from inside the cluster network.
+issue requests to whatever host a stranger names, from inside the cluster network. With it on, the
+SSRF guard described under "Instance pinning" applies to every instance that is not configured
+explicitly. Narrowing the pod's egress NetworkPolicy remains worthwhile as a second layer.
 
 Generate the encryption key with:
 
@@ -156,7 +169,7 @@ Rotating it breaks no data, but every chat has to `/login` again.
 | `TELEGRAM_ALLOW_ANY_CHAT` | no | `true` drops the allowlist: anyone may connect their own account |
 | `STUDYLIFE_BASE_URL` | yes | The default instance `/login` connects to |
 | `STUDYLIFE_EXTRA_INSTANCES` | no | Further instances users may connect to |
-| `STUDYLIFE_ALLOW_ANY_INSTANCE` | no | `true` allows any https instance |
+| `STUDYLIFE_ALLOW_ANY_INSTANCE` | no | `true` lets users name their own public https instance (guarded: no internal addresses, see Instance pinning) |
 | `LINK_ENCRYPTION_KEY` | yes | Fernet key encrypting the stored API keys |
 | `STUDYLIFE_WEBHOOKS` | no | JSON list of `{id, secret, instance?}`, one per webhook; enables the StudyAtrium → Telegram direction (see below) |
 | `STUDYLIFE_WEBHOOK_SECRET` | no | Single legacy secret for deliveries without a webhook id |
