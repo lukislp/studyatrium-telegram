@@ -65,7 +65,7 @@ class TestInstanceAllowed:
         assert instance_allowed("http://127.0.0.1:8000", ALLOWED, allow_any=True) is False
 
     def test_allow_any_opens_it_up_for_a_public_deployment(self) -> None:
-        assert instance_allowed("https://someone-else.example", ALLOWED, allow_any=True) is True
+        assert instance_allowed("https://study.someuni.edu", ALLOWED, allow_any=True) is True
 
     def test_refuses_junk(self) -> None:
         for value in ("", "   ", "not a url", "ftp://x.example", "//evil.example"):

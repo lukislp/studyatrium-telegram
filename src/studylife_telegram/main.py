@@ -42,17 +42,18 @@ from .commands import (
 )
 from .config import Settings
 from .confirmation import Verdict, format_code, looks_like_code
+from .guarded_http import AddressRefused, transport_for
+from .instance_guard import InstanceRefused, normalise_instance
 from .link_service import KEY_REJECTED_NOTICE, begin_confirmation, confirm, drop_rejected_link
 from .linking import (
+    INSTANCE_REFUSED_TEXT,
     LinkError,
     build_connect_url,
     callback_url,
     exchange_assertion,
-    instance_allowed,
     is_private_chat,
     new_pkce_pair,
     new_state,
-    normalise_instance,
 )
 from .purge import PurgeRequest, purge_account
 from .reminders import ReminderLoop
@@ -165,8 +166,14 @@ def _client(account: LinkedAccount) -> StudyLifeClient:
 
     Built per use rather than cached: a cache keyed by the API key would go on serving a key
     that /login has just rotated, and this bot's traffic is a handful of requests per minute.
+
+    Raises InstanceRefused when the stored instance no longer passes the policy. A user-named
+    instance is admitted again on every use, and its connections go through the guarded transport,
+    so a name that has started to resolve to a private address is refused here, not remembered as
+    fine because /login once accepted it.
     """
-    return StudyLifeClient(account.instance_url, account.api_key)
+    admission = get_settings().instance_access.admit(account.instance_url)
+    return StudyLifeClient(admission.url, account.api_key, transport=transport_for(admission))
 
 
 async def _fetch_sessions(account: LinkedAccount) -> list[dict[str, Any]]:
@@ -281,6 +288,9 @@ async def _run_command(app: FastAPI, command: Any, chat_id: int) -> str:
     except KeyRejectedError:
         await drop_rejected_link(store, app.state.runs, chat_id)
         return KEY_REJECTED_NOTICE
+    except (InstanceRefused, AddressRefused):
+        # The link stays: a config change or a name that resolves publicly again fixes it.
+        return INSTANCE_REFUSED_TEXT
 
 
 async def _confirm_login(store: LinkStore, chat_id: int, supplied: str) -> str:
@@ -297,14 +307,13 @@ async def _confirm_login(store: LinkStore, chat_id: int, supplied: str) -> str:
 
 
 async def _start_login(store: LinkStore, settings: Settings, chat_id: int, argument: str) -> str:
-    instance = normalise_instance(argument or str(settings.studylife_base_url))
-    if not instance_allowed(
-        instance, settings.allowed_instances, settings.studylife_allow_any_instance
-    ):
-        return (
-            f"This bot does not connect to {instance}. "
-            f"Send /login on its own to use {normalise_instance(str(settings.studylife_base_url))}."
-        )
+    requested = normalise_instance(argument or str(settings.studylife_base_url))
+    try:
+        instance = settings.instance_access.admit(requested).url
+    except InstanceRefused:
+        # Generic on purpose: which rule fired would tell a chat user about this pod's network,
+        # and the default instance may be a cluster-internal name, so it is not echoed either.
+        return f"{INSTANCE_REFUSED_TEXT} Send /login on its own to use the default instance."
 
     verifier, challenge = new_pkce_pair()
     state = new_state()
@@ -351,7 +360,11 @@ async def connect_callback(request: Request, state: str = "", assertion: str = "
 
     try:
         api_key, user_id = await exchange_assertion(
-            pending.instance_url, CLIENT_ID, assertion, pending.code_verifier
+            pending.instance_url,
+            CLIENT_ID,
+            assertion,
+            pending.code_verifier,
+            get_settings().instance_access,
         )
     except LinkError as exc:
         # The reason goes to the chat, which is authenticated; the page says nothing about it.

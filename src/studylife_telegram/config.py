@@ -3,6 +3,7 @@ from __future__ import annotations
 from pydantic import AnyHttpUrl, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from .instance_guard import InstanceAccess
 from .webhook_registry import WebhookEndpoint, parse_endpoints
 
 
@@ -41,10 +42,13 @@ class Settings(BaseSettings):
     # included; this only adds to it.
     studylife_extra_instances: str = ""
 
-    # Lets users name ANY https instance. For a public deployment where people bring their own
-    # StudyAtrium. Off by default: without the restriction, "/login https://attacker.example" turns
-    # the bot into a request forwarder with the cluster's network position. Check this pod's
-    # egress NetworkPolicy before switching it on.
+    # Lets users name ANY public https instance. For a public deployment where people bring their
+    # own StudyAtrium. Off by default: without a restriction, "/login https://attacker.example"
+    # turns the bot into a request forwarder with the cluster's network position. When on, a
+    # user-named instance must be a plain https://name (port 443, no IP literal, no internal-looking
+    # name) and every connection is made only to a public IP, checked at connect time
+    # (instance_guard, guarded_http). Instances in studylife_base_url / studylife_extra_instances
+    # stay trusted and unrestricted. The pod's egress NetworkPolicy is still worth narrowing.
     studylife_allow_any_instance: bool = False
 
     # Fernet key for the API keys at rest (32 url-safe base64 bytes, e.g.
@@ -149,6 +153,12 @@ class Settings(BaseSettings):
             if value >= 0:
                 leads.add(value)
         return tuple(sorted(leads, reverse=True))
+
+    @property
+    def instance_access(self) -> InstanceAccess:
+        """The one decision between a trusted, operator-configured instance and a user-named one
+        (only possible with studylife_allow_any_instance, and then always guarded)."""
+        return InstanceAccess(self.allowed_instances, self.studylife_allow_any_instance)
 
     @property
     def allowed_instances(self) -> frozenset[str]:

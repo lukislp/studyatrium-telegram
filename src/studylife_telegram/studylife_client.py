@@ -32,11 +32,23 @@ class KeyRejectedError(StudyLifeApiError):
 
 
 class StudyLifeClient:
-    def __init__(self, base_url: str, api_key: str, timeout: float = 10.0) -> None:
+    def __init__(
+        self,
+        base_url: str,
+        api_key: str,
+        timeout: float = 10.0,
+        transport: httpx.AsyncBaseTransport | None = None,
+    ) -> None:
+        """`transport` is the guarded one (guarded_http) for a user-named instance. Passing it
+        also turns off everything httpx would read from the environment (proxies, CA bundle):
+        the guard only means something if nothing can route around it."""
         self._http = httpx.AsyncClient(
             base_url=base_url.rstrip("/"),
             headers={"X-Api-Key": api_key},
             timeout=timeout,
+            transport=transport,
+            trust_env=transport is None,
+            follow_redirects=False,
         )
 
     async def aclose(self) -> None:
