@@ -185,6 +185,30 @@ class TestFindCourseId:
         assert _find_course_id(courses, "Mathe") == 1
 
 
+class TestArchivedCourses:
+    def test_find_course_id_skips_archived_courses(self) -> None:
+        courses = [
+            {"id": 100001, "name": "Mathe", "archivedAt": "2026-12-01T10:00:00"},
+            {"id": 3, "name": "Mathe II", "archivedAt": None},
+        ]
+        assert _find_course_id(courses, "Mathe") == 3
+        assert _find_course_id([courses[0]], "Mathe") is None
+
+    def test_an_archived_course_does_not_make_a_prefix_ambiguous(self) -> None:
+        courses = [
+            {"id": 1, "name": "Mathe", "archivedAt": "2026-12-01T10:00:00"},
+            {"id": 2, "name": "Mathematik"},
+        ]
+        assert _find_course_id(courses, "Mat") == 2
+
+    def test_courses_listing_hides_archived_courses(self) -> None:
+        courses = [
+            {"id": 1, "name": "Old", "archivedAt": "2026-12-01T10:00:00"},
+            {"id": 2, "name": "New"},
+        ]
+        assert format_courses(courses) == "- New"
+
+
 class FakeClient:
     """Stands in for StudyLifeClient. Records what was written so the timer tests can assert on
     the payload rather than only on the reply text."""
@@ -196,6 +220,7 @@ class FakeClient:
         self.history: list[dict[str, Any]] = overrides.get("history", [])
         self.sessions: list[dict[str, Any]] = overrides.get("sessions", [])
         self.raises: Exception | None = overrides.get("raises")
+        self.create_raises: Exception | None = overrides.get("create_raises")
         self.saved: dict[str, Any] | None = None
         self.notes: list[tuple[str, str]] = []
         self.created: list[dict[str, Any]] = []
@@ -234,6 +259,8 @@ class FakeClient:
     async def create_session(
         self, course_id: int, start_time: Any, end_time: Any, topic: str | None = None
     ) -> dict[str, Any]:
+        if self.create_raises:
+            raise self.create_raises
         self.created.append(
             {"courseId": course_id, "startTime": start_time, "endTime": end_time, "topic": topic}
         )
@@ -385,6 +412,30 @@ class TestHandle:
         )
         assert len(client.created) == 1
         assert client.created[0]["courseId"] == 7
+
+    async def test_stop_explains_a_course_that_was_archived_during_the_run(self) -> None:
+        # Server 5.0.0 refuses new sessions on archived courses with a 400; the course id is only
+        # kept in memory, so this can happen between /focus and /stop.
+        client = FakeClient(
+            courses=[{"id": 7, "name": "Mathe"}],
+            create_raises=StudyLifeApiError(400, "course archived"),
+        )
+        runs = RunTracker()
+        await run(ParsedCommand("focus", "Mathe"), client, runs)
+        reply = await run(ParsedCommand("stop", ""), client, runs, NOW + timedelta(minutes=25))
+        assert "no longer exists or has been archived" in reply
+        assert "Logged" not in reply
+        assert "could not be reached" not in reply
+
+    async def test_stop_keeps_the_generic_message_for_other_failures(self) -> None:
+        client = FakeClient(
+            courses=[{"id": 7, "name": "Mathe"}],
+            create_raises=StudyLifeApiError(500, "boom"),
+        )
+        runs = RunTracker()
+        await run(ParsedCommand("focus", "Mathe"), client, runs)
+        reply = await run(ParsedCommand("stop", ""), client, runs, NOW + timedelta(minutes=25))
+        assert "could not be reached" in reply
 
     async def test_a_run_without_a_course_logs_nothing(self) -> None:
         client = FakeClient()

@@ -238,8 +238,18 @@ def format_agenda(sessions: list[dict[str, Any]], now: datetime, tz: tzinfo, lim
     return "\n".join(lines)
 
 
+def _is_archived(course: Any) -> bool:
+    """A course the server marked archived (`archivedAt` set, server 5.0.0+). It stays readable
+    but refuses new sessions, notes and goals (400), so it must not be offered for new work."""
+    return isinstance(course, dict) and bool(course.get("archivedAt"))
+
+
 def format_courses(courses: list[dict[str, Any]]) -> str:
-    names = [str(c.get("name", "")) for c in courses if isinstance(c, dict) and c.get("name")]
+    names = [
+        str(c.get("name", ""))
+        for c in courses
+        if isinstance(c, dict) and c.get("name") and not _is_archived(c)
+    ]
     if not names:
         return "No courses yet."
     # Telegram rejects a message over 4096 characters, which a long catalogue can reach.
@@ -257,10 +267,12 @@ def format_help() -> str:
 def _find_course_id(courses: list[dict[str, Any]], wanted: str) -> int | None:
     """Case-insensitive match, exact first then prefix. Returns None on no match OR on an
     ambiguous prefix - silently picking one of several courses would put study time on the
-    wrong one, and that data feeds the grade correlations."""
+    wrong one, and that data feeds the grade correlations. Archived courses never match: the
+    server refuses new sessions on them."""
     target = wanted.strip().lower()
     if not target:
         return None
+    courses = [c for c in courses if not _is_archived(c)]
     exact = [c for c in courses if str(c.get("name", "")).lower() == target]
     if len(exact) == 1:
         cid = exact[0].get("id")
@@ -449,5 +461,15 @@ async def _log_run(runs: RunTracker, client: StudyLifeClient, chat_id: int, now:
     seconds = (now - started_at).total_seconds()
     if seconds < MINIMUM_LOGGABLE_SECONDS:
         return f"Too short to log ({int(seconds)} s)."
-    await client.create_session(course_id, started_at, now, "Telegram focus session")
+    try:
+        await client.create_session(course_id, started_at, now, "Telegram focus session")
+    except StudyLifeApiError as exc:
+        if exc.status_code != 400:
+            raise
+        # The run's course is only remembered in memory, so it may have been archived or deleted
+        # since /focus. The server answers 400 for that; say so instead of a generic outage.
+        return (
+            "Not logged: that course no longer exists or has been archived, "
+            "so it takes no new sessions."
+        )
     return f"Logged {int(round(seconds / 60))} min."
