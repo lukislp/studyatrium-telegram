@@ -18,7 +18,7 @@ permissions:
 
 jobs:
   lockfiles:
-    uses: lukislp/lktec-bot/.github/workflows/lockfiles.yml@624d29d1854928402fecf752ea8dda5ca57f7d59 # v0.15.10
+    uses: lukislp/lktec-bot/.github/workflows/lockfiles.yml@943f21ddba5d9d953c4db8534a1f91ed9e1d219e # v0.15.11
     with:
       uv-version: "0.12.18"
     secrets:
