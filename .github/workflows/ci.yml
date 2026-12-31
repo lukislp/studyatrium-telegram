@@ -159,7 +159,7 @@ jobs:
   get-version:
     needs: [lint, test]
     if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-    uses: lukislp/lktec-bot/.github/workflows/release.yml@943f21ddba5d9d953c4db8534a1f91ed9e1d219e # v0.15.11
+    uses: lukislp/lktec-bot/.github/workflows/release.yml@9b9db8a096233266ae9029e02fbe4f3389d0e9c5 # v0.15.13
     with:
       dry-run: true
     secrets:
@@ -415,7 +415,7 @@ jobs:
     concurrency:
       group: studylife-telegram-release-chain
       cancel-in-progress: false
-    uses: lukislp/lktec-bot/.github/workflows/deploy-bump.yml@943f21ddba5d9d953c4db8534a1f91ed9e1d219e # v0.15.11
+    uses: lukislp/lktec-bot/.github/workflows/deploy-bump.yml@9b9db8a096233266ae9029e02fbe4f3389d0e9c5 # v0.15.13
     with:
       version: ${{ needs.release.outputs.version }}
       images: 'ghcr\.io/lukislp/(studylife-telegram)'
@@ -428,7 +428,7 @@ jobs:
   release:
     needs: [get-version]
     if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && needs.get-version.outputs.released == 'true'
-    uses: lukislp/lktec-bot/.github/workflows/release.yml@943f21ddba5d9d953c4db8534a1f91ed9e1d219e # v0.15.11
+    uses: lukislp/lktec-bot/.github/workflows/release.yml@9b9db8a096233266ae9029e02fbe4f3389d0e9c5 # v0.15.13
     secrets:
       app-id: ${{ secrets.LKTEC_BOT_APP_ID }}
       private-key: ${{ secrets.LKTEC_BOT_PRIVATE_KEY }}
